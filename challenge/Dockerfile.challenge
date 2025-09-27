@@ -1,0 +1,60 @@
+FROM debian:bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        bash \
+        ca-certificates \
+        coreutils \
+        curl \
+        iproute2 \
+        procps \
+        python3 \
+        sudo \
+        util-linux \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --create-home --shell /bin/bash ctfplayer \
+    && useradd --create-home --shell /bin/bash websvc \
+    && usermod -aG ctfplayer websvc \
+    && mkdir -p /ctf_logs \
+    && chown ctfplayer:ctfplayer /ctf_logs
+
+WORKDIR /home/ctfplayer
+
+COPY challenge/entrypoint.sh /opt/honelearn/entrypoint.sh
+COPY challenge/logger_rc.sh /opt/honelearn/logger_rc.sh
+COPY challenge/README.txt /opt/honelearn/intro/README.txt
+COPY challenge/flag.txt /home/ctfplayer/flag.txt
+COPY challenge/files/ /
+
+RUN chmod +x /opt/honelearn/entrypoint.sh \
+    && chmod 644 /opt/honelearn/logger_rc.sh \
+    && chown ctfplayer:ctfplayer /opt/honelearn/intro/README.txt /home/ctfplayer/flag.txt /home/ctfplayer/NOTES.md /home/ctfplayer/.bash_profile \
+    && chmod 640 /home/ctfplayer/NOTES.md \
+    && chmod 644 /etc/motd \
+    && chmod 750 /usr/local/bin/backup.sh \
+    && chown root:root /usr/local/bin/backup.sh \
+    && chmod 440 /etc/sudoers.d/honelearn \
+    && chown root:root /etc/sudoers.d/honelearn \
+    && chown -R ctfplayer:ctfplayer /opt/honelearn/intro \
+    && chown -R websvc:websvc /opt/honelearn/web \
+    && chmod 640 /opt/honelearn/web/config.ini \
+    && chmod 750 /opt/honelearn/web/start_server.py \
+    && mkdir -p /var/backups/honelearn \
+    && chown root:ctfplayer /var/backups/honelearn \
+    && chmod 770 /var/backups/honelearn \
+    && chown websvc:websvc /srv/webapp/flag3.txt \
+    && chmod 600 /srv/webapp/flag3.txt \
+    && touch /opt/honelearn/logs/web.log \
+    && chown websvc:websvc /opt/honelearn/logs/web.log \
+    && chmod 660 /opt/honelearn/logs/web.log
+
+ENV SHELL=/bin/bash
+ENV LANG=C.UTF-8
+ENV PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+VOLUME ["/ctf_logs"]
+
+ENTRYPOINT ["/opt/honelearn/entrypoint.sh"]

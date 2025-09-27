@@ -1,0 +1,41 @@
+version: "3.9"
+
+services:
+  challenge:
+    build:
+      context: ..
+      dockerfile: challenge/Dockerfile.challenge
+    container_name: honelearn_challenge
+    tty: true
+    stdin_open: true
+    environment:
+      SESSION_ID: ${SESSION_ID:-demo-session}
+      CTF_USER: ${CTF_USER:-ctfplayer}
+    volumes:
+      - shared_logs:/ctf_logs
+    networks:
+      - honelearn
+
+  analyzer:
+    build:
+      context: ..
+      dockerfile: analyzer/Dockerfile.analyzer
+    container_name: honelearn_analyzer
+    env_file:
+      - ./.env
+    ports:
+      - "${ANALYZER_PORT:-8000}:8000"
+    volumes:
+      - shared_logs:/shared_logs:ro
+    depends_on:
+      - challenge
+    networks:
+      - honelearn
+
+volumes:
+  shared_logs:
+    name: ${SHARED_LOGS_VOLUME:-honelearn_shared_logs}
+
+networks:
+  honelearn:
+    driver: bridge

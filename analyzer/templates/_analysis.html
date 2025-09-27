@@ -1,0 +1,67 @@
+<div class="analysis-summary">{{ analysis.summary }}</div>
+<div class="analysis-grid">
+  <section>
+    <h3>What Went Well</h3>
+    <ul>
+      {% for item in analysis.positives %}
+        <li>{{ item }}</li>
+      {% else %}
+        <li>No positives recorded yet.</li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section>
+    <h3>Gaps</h3>
+    <ul>
+      {% for item in analysis.gaps %}
+        <li>{{ item }}</li>
+      {% else %}
+        <li>No obvious gaps detected.</li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section>
+    <h3>Suggested Next Steps</h3>
+    <ol>
+      {% for item in analysis.suggested_next_steps %}
+        <li>{{ item }}</li>
+      {% else %}
+        <li>Complete more actions to receive tailored guidance.</li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>
+<section class="learning-resources">
+  <h3>Learning Resources</h3>
+  <ul>
+    {% for item in analysis.learning_resources %}
+      <li>{{ item }}</li>
+    {% else %}
+      <li>No resources listed.</li>
+    {% endfor %}
+  </ul>
+</section>
+{% if analysis.notes %}
+<section class="analysis-notes">
+  <h3>Notes</h3>
+  <ul>
+    {% for item in analysis.notes %}
+      <li>{{ item }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section class="score-card">
+  <h3>Scoring Snapshot</h3>
+  <p class="score-total">Total: {{ score.total }} / {{ score.maximum }}</p>
+  <ul>
+    {% for category in score.categories %}
+      <li>
+        <span class="category-name">{{ category.name | replace('_', ' ') | title }}</span>
+        <span class="category-score">{{ category.score }} / {{ category.maximum }}</span>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+<div class="analysis-meta">Feedback source: {{ analysis.source|default('mock')|title }}</div>
+

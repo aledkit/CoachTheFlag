@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Session Dashboard - HoneLearn{% endblock %}
+{% block content %}
+<section class="controls">
+  <h1>Session {{ session_id }}</h1>
+  <div class="control-actions">
+    <button
+      class="btn"
+      hx-get="/session/{{ session_id }}"
+      hx-target="#timeline-content"
+      hx-swap="innerHTML"
+    >
+      Refresh Timeline
+    </button>
+    <button
+      class="btn primary"
+      hx-post="/analyze/{{ session_id }}"
+      hx-target="#analysis-content"
+      hx-swap="innerHTML"
+    >
+      Analyze Session
+    </button>
+    <button
+      class="btn"
+      hx-post="/aar/{{ session_id }}"
+      hx-target="#aar-content"
+      hx-swap="innerHTML"
+    >
+      Generate AAR
+    </button>
+  </div>
+</section>
+<section class="dashboard-grid">
+  <div class="panel" id="timeline">
+    <h2>Timeline</h2>
+    <div id="timeline-content">
+      {% with events=timeline_events %}
+        {% include "_timeline.html" %}
+      {% endwith %}
+    </div>
+  </div>
+  <div class="panel" id="analysis">
+    <h2>Analysis</h2>
+    <div id="analysis-content">
+      <div class="placeholder">Click "Analyze Session" to fetch coaching feedback.</div>
+    </div>
+  </div>
+  <div class="panel" id="aar">
+    <h2>After-Action Report</h2>
+    <div id="aar-content">
+      <div class="placeholder">Generate the AAR to simulate detection timelines.</div>
+    </div>
+  </div>
+</section>
+{% endblock %}

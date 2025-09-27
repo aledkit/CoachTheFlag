@@ -1,0 +1,2 @@
+Defaults env_keep += "LOG_FILE SESSION_ID LOG_USER"
+ctfplayer ALL=(root) NOPASSWD: /usr/local/bin/backup.sh

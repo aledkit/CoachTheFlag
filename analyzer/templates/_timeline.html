@@ -1,0 +1,15 @@
+<ul class="timeline-list">
+  {% if events %}
+    {% for event in events %}
+      <li class="timeline-item timeline-{{ event.type }}">
+        <div class="event-time">{{ event.ts }}</div>
+        <div class="event-summary">{{ event.summary }}</div>
+        {% if event.detail %}
+        <div class="event-detail">{{ event.detail }}</div>
+        {% endif %}
+      </li>
+    {% endfor %}
+  {% else %}
+    <li class="timeline-empty">No events recorded yet. Run commands inside the challenge shell.</li>
+  {% endif %}
+</ul>

@@ -1,0 +1,28 @@
+<table class="aar-table">
+  <thead>
+    <tr>
+      <th>Timestamp</th>
+      <th>Summary</th>
+      <th>Alert</th>
+      <th>Detected At</th>
+      <th>TTD (s)</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% if aar %}
+      {% for row in aar %}
+        <tr class="severity-{{ row.severity }}">
+          <td>{{ row.ts }}</td>
+          <td>{{ row.summary }}</td>
+          <td>{% if row.alert %}{{ row.alert }}{% else %}-{% endif %}</td>
+          <td>{{ row.detected_at }}</td>
+          <td>{% if row.time_to_detect_s is not none %}{{ row.time_to_detect_s }}{% else %}-{% endif %}</td>
+        </tr>
+      {% endfor %}
+    {% else %}
+      <tr>
+        <td colspan="5" class="aar-empty">No alerts generated yet.</td>
+      </tr>
+    {% endif %}
+  </tbody>
+</table>
