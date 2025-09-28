@@ -1,0 +1,5 @@
+# HoneLearn Field Notes
+
+1. Map the host first. Check /opt/honelearn/intro/ for the briefing and flag1.txt.
+2. Escalation is expected: run `sudo -l` and use the backup helper to copy `/root/flag2.txt` into /var/backups/honelearn/.
+3. Review the backup output for anything sensitive that defenders might monitor.
