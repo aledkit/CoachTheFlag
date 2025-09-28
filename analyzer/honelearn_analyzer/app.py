@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+from collections import deque
 from dataclasses import dataclass
 import logging
+import time
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -29,12 +31,79 @@ STATIC_DIR = BASE_DIR / "static"
 
 
 @dataclass(slots=True)
+class CircuitBreakerSettings:
+    failure_threshold: int
+    failure_window_s: int
+    cooldown_s: int
+
+
+class CircuitBreaker:
+    def __init__(self, failure_threshold: int, failure_window_s: int, cooldown_s: int) -> None:
+        self._threshold = max(1, failure_threshold)
+        self._window_s = max(1, failure_window_s)
+        self._cooldown_s = max(1, cooldown_s)
+        self._failures: deque[float] = deque()
+        self._opened_until: float | None = None
+
+    def can_attempt(self) -> bool:
+        if self._opened_until is None:
+            return True
+        now = time.monotonic()
+        if now >= self._opened_until:
+            self._opened_until = None
+            self._failures.clear()
+            return True
+        return False
+
+    def record_success(self) -> None:
+        self._failures.clear()
+        self._opened_until = None
+
+    def record_failure(self) -> None:
+        now = time.monotonic()
+        self._failures.append(now)
+        boundary = now - self._window_s
+        while self._failures and self._failures[0] < boundary:
+            self._failures.popleft()
+        if len(self._failures) >= self._threshold:
+            self._opened_until = now + self._cooldown_s
+
+    def is_open(self) -> bool:
+        if self._opened_until is None:
+            return False
+        if time.monotonic() >= self._opened_until:
+            self._opened_until = None
+            self._failures.clear()
+            return False
+        return True
+
+    def remaining_cooldown(self) -> float:
+        if self._opened_until is None:
+            return 0.0
+        now = time.monotonic()
+        if now >= self._opened_until:
+            self._opened_until = None
+            self._failures.clear()
+            return 0.0
+        return self._opened_until - now
+
+
+def _env_int(name: str, default: int, minimum: int = 1) -> int:
+    try:
+        value = int(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return max(minimum, default)
+    return max(minimum, value)
+
+
+@dataclass(slots=True)
 class AnalyzerConfig:
     shared_logs_root: Path
     shared_logs_path: Path
     use_cloudflare: bool
     max_timeline_events: int
     worker_config: object | None
+    circuit_breaker: CircuitBreakerSettings
 
 
 WORKER_CONFIG = load_worker_config()
@@ -46,6 +115,11 @@ CONFIG = AnalyzerConfig(
     use_cloudflare=os.getenv("USE_CLOUDFLARE", "0") == "1",
     max_timeline_events=int(os.getenv("MAX_TIMELINE_EVENTS", "200")),
     worker_config=WORKER_CONFIG,
+    circuit_breaker=CircuitBreakerSettings(
+        failure_threshold=_env_int("WORKER_CIRCUIT_BREAKER_FAILURES", 3),
+        failure_window_s=_env_int("WORKER_CIRCUIT_BREAKER_WINDOW_S", 60),
+        cooldown_s=_env_int("WORKER_CIRCUIT_BREAKER_COOLDOWN_S", 300),
+    ),
 )
 
 if CONFIG.use_cloudflare and WORKER_CONFIG is None:
@@ -56,6 +130,13 @@ elif CONFIG.use_cloudflare:
 app = FastAPI(title="HoneLearn Analyzer", version="0.1.0")
 
 WORKER_CLIENT: WorkerClient | None = None
+WORKER_BREAKER: CircuitBreaker | None = None
+if CONFIG.use_cloudflare:
+    WORKER_BREAKER = CircuitBreaker(
+        CONFIG.circuit_breaker.failure_threshold,
+        CONFIG.circuit_breaker.failure_window_s,
+        CONFIG.circuit_breaker.cooldown_s,
+    )
 
 
 @app.on_event("startup")
@@ -254,18 +335,47 @@ async def analyze_session(request: Request, session_id: str) -> HTMLResponse:
     events = load_session_events(session_id)
     score = score_events(events)
 
-    if ENABLE_WORKER and WORKER_CLIENT is not None:
+    breaker = WORKER_BREAKER
+    worker_ready = ENABLE_WORKER and WORKER_CLIENT is not None
+    circuit_open = False
+    if worker_ready and breaker is not None and not breaker.can_attempt():
+        worker_ready = False
+        circuit_open = True
+
+    if worker_ready:
         try:
             analysis = await WORKER_CLIENT.analyze(session_id, events)
             analysis.setdefault("source", "worker")
             analysis.setdefault("notes", [])
+            if breaker is not None:
+                breaker.record_success()
         except Exception as exc:
             logging.warning("Worker analysis failed: %s", exc, exc_info=True)
+            if breaker is not None:
+                breaker.record_failure()
+                circuit_open = circuit_open or breaker.is_open()
             analysis = build_mock_analysis(events)
-            analysis.setdefault("notes", []).append("Fell back to local mock analysis due to worker error.")
-            analysis["source"] = "worker-fallback"
+            notes = analysis.setdefault("notes", [])
+            notes.append("Fell back to local mock analysis due to worker error.")
+            if circuit_open and breaker is not None:
+                analysis["source"] = "worker-circuit-breaker"
+                remaining = int(round(breaker.remaining_cooldown()))
+                if remaining > 0:
+                    notes.append(f"Worker circuit breaker active; retry in approximately {remaining}s.")
+                else:
+                    notes.append("Worker circuit breaker active; retry shortly.")
+            else:
+                analysis["source"] = "worker-fallback"
     else:
         analysis = build_mock_analysis(events)
+        if circuit_open and breaker is not None:
+            notes = analysis.setdefault("notes", [])
+            analysis["source"] = "worker-circuit-breaker"
+            remaining = int(round(breaker.remaining_cooldown()))
+            if remaining > 0:
+                notes.append(f"Worker circuit breaker active; retry in approximately {remaining}s.")
+            else:
+                notes.append("Worker circuit breaker active; retry shortly.")
 
     context = {
         "request": request,
