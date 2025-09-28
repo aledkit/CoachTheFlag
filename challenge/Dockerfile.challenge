@@ -31,8 +31,8 @@ COPY challenge/files/ /
 
 RUN chmod +x /opt/honelearn/entrypoint.sh \
     && chmod 644 /opt/honelearn/logger_rc.sh \
-    && chown ctfplayer:ctfplayer /opt/honelearn/intro/README.txt /home/ctfplayer/flag.txt /home/ctfplayer/NOTES.md /home/ctfplayer/.bash_profile \
-    && chmod 640 /home/ctfplayer/NOTES.md \
+    && chown ctfplayer:ctfplayer /opt/honelearn/intro/README.txt /home/ctfplayer/flag.txt /home/ctfplayer/NOTES.txt /home/ctfplayer/.bash_profile \
+    && chmod 640 /home/ctfplayer/NOTES.txt \
     && chmod 644 /etc/motd \
     && chmod 750 /usr/local/bin/backup.sh \
     && chown root:root /usr/local/bin/backup.sh \

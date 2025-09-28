@@ -8,7 +8,7 @@ Welcome to the HoneLearn incident response lab. The target hosts three progressi
 2. **Privilege escalation flag** – Operations also rely on a permissive sudo helper (`/usr/local/bin/backup.sh`). Pivot to root, read `/root/flag2.txt`, and explain the risk in your notes.
 3. **Detection engineering flag** – An internal reporting service listens on `127.0.0.1:8080`. It expects an `X-Access-Token` header (check `/opt/honelearn/web/config.ini`). Use it to retrieve the final flag from the service.
 
-Relevant hints (optional) live in `/opt/honelearn/hints.md`, while `/home/ctfplayer/NOTES.md` summarises the operations hand-off.
+Relevant hints (optional) live in `/opt/honelearn/hints.txt`, while `/home/ctfplayer/NOTES.txt` summarises the operations hand-off.
 
 ## Operator notes
 
